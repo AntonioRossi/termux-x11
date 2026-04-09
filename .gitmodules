@@ -24,7 +24,7 @@
 	ignore = dirty
 [submodule "app/src/main/cpp/libxkbfile"]
 	path = app/src/main/cpp/libxkbfile
-	url = https://gitlab.freedesktop.org/xorg/lib/libxkbfile.git
+	url = git@github.com:AntonioRossi/libxkbfile.git
 	ignore = dirty
 [submodule "app/src/main/cpp/libxshmfence"]
 	path = app/src/main/cpp/libxshmfence
@@ -44,7 +44,7 @@
 	ignore = dirty
 [submodule "app/src/main/cpp/libx11"]
 	path = app/src/main/cpp/libx11
-	url = https://gitlab.freedesktop.org/xorg/lib/libx11.git
+	url = git@github.com:AntonioRossi/libx11.git
 	ignore = dirty
 [submodule "app/src/main/cpp/xorgproto"]
 	path = app/src/main/cpp/xorgproto
@@ -52,11 +52,11 @@
 	ignore = dirty
 [submodule "app/src/main/cpp/xkbcomp"]
 	path = app/src/main/cpp/xkbcomp
-	url = https://gitlab.freedesktop.org/xorg/app/xkbcomp.git
+	url = git@github.com:AntonioRossi/xkbcomp.git
 	ignore = dirty
 [submodule "app/src/main/cpp/xserver"]
 	path = app/src/main/cpp/xserver
-	url = https://gitlab.freedesktop.org/xorg/xserver.git
+	url = git@github.com:AntonioRossi/xserver.git
 	ignore = dirty
 [submodule "app/src/main/cpp/bzip2"]
 	path = app/src/main/cpp/bzip2

@@ -25,16 +25,96 @@ file(GENERATE
 
 file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/xserver")
 file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/xserver/GL")
+file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/epoxy")
+file(GENERATE
+        OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/config.h"
+        CONTENT "
+#pragma once
+#define ENABLE_GLX 0
+#define ENABLE_EGL 1
+#define ENABLE_X11 0
+")
+file(GENERATE
+        OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/xserver/GL/gl.h"
+        CONTENT "
+#pragma once
+#include \"epoxy/common.h\"
+#define __gl_h_
+#define __glext_h_
+#define KHRONOS_SUPPORT_INT64 1
+#define KHRONOS_SUPPORT_FLOAT 1
+#define KHRONOS_APIATTRIBUTES
+#ifndef _WIN32
+#define APIENTRY
+#define GLAPIENTRY
+#define EPOXY_CALLSPEC
+#define GLAPI
+#define KHRONOS_APIENTRY
+#define KHRONOS_APICALL
+#else
+#ifndef APIENTRY
+#define APIENTRY __stdcall
+#endif
+#ifndef GLAPIENTRY
+#define GLAPIENTRY APIENTRY
+#endif
+#ifndef EPOXY_CALLSPEC
+#define EPOXY_CALLSPEC __stdcall
+#endif
+#ifndef GLAPI
+#define GLAPI extern
+#endif
+#define KHRONOS_APIENTRY __stdcall
+#define KHRONOS_APICALL __declspec(dllimport) __stdcall
+#endif
+#ifndef APIENTRYP
+#define APIENTRYP APIENTRY *
+#endif
+#ifndef GLAPIENTRYP
+#define GLAPIENTRYP GLAPIENTRY *
+#endif
+#include \"gl_generated.h\"
+")
 file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/xserver/GL/glext.h" CONTENT "#include <GL/gl.h>")
 add_custom_command(
-        OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/xserver/GL/gl.h"
+        OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/xserver/GL/gl_generated.h"
         COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/libepoxy/src/gen_dispatch.py"
         "--outputdir=${CMAKE_CURRENT_BINARY_DIR}/xserver/GL" "${CMAKE_CURRENT_SOURCE_DIR}/libepoxy/registry/gl.xml"
-        COMMENT "Generating source code (GL/gl.h)"
+        COMMENT "Generating source code (GL/gl_generated.h)"
         VERBATIM)
+add_custom_command(
+        OUTPUT
+        "${CMAKE_CURRENT_BINARY_DIR}/epoxy/gl_generated.h"
+        "${CMAKE_CURRENT_BINARY_DIR}/epoxy/gl_generated_dispatch.c"
+        COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/libepoxy/src/gen_dispatch.py"
+        "--outputdir=${CMAKE_CURRENT_BINARY_DIR}/epoxy" "${CMAKE_CURRENT_SOURCE_DIR}/libepoxy/registry/gl.xml"
+        COMMENT "Generating libepoxy GL dispatch sources"
+        VERBATIM)
+add_custom_command(
+        OUTPUT
+        "${CMAKE_CURRENT_BINARY_DIR}/epoxy/egl_generated.h"
+        "${CMAKE_CURRENT_BINARY_DIR}/epoxy/egl_generated_dispatch.c"
+        COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/libepoxy/src/gen_dispatch.py"
+        "--outputdir=${CMAKE_CURRENT_BINARY_DIR}/epoxy" "${CMAKE_CURRENT_SOURCE_DIR}/libepoxy/registry/egl.xml"
+        COMMENT "Generating libepoxy EGL dispatch sources"
+        VERBATIM)
+
+add_library(epoxy STATIC
+        "libepoxy/src/dispatch_common.c"
+        "libepoxy/src/dispatch_egl.c"
+        "${CMAKE_CURRENT_BINARY_DIR}/epoxy/gl_generated_dispatch.c"
+        "${CMAKE_CURRENT_BINARY_DIR}/epoxy/egl_generated_dispatch.c"
+        "${CMAKE_CURRENT_BINARY_DIR}/epoxy/gl_generated.h"
+        "${CMAKE_CURRENT_BINARY_DIR}/epoxy/egl_generated.h")
+target_include_directories(epoxy PRIVATE
+        "${CMAKE_CURRENT_BINARY_DIR}"
+        "libepoxy/include"
+        "libepoxy/src")
+target_compile_options(epoxy PRIVATE ${common_compile_options} "-fvisibility=hidden")
 
 set(inc "${CMAKE_CURRENT_BINARY_DIR}"
         "${CMAKE_CURRENT_BINARY_DIR}/xserver"
+        "libepoxy/include"
         "libxfont/include"
         "pixman/pixman"
         "xorgproto/include"
@@ -244,7 +324,7 @@ set(GLX_SOURCES
         glxscreens.c render2.c render2swap.c renderpix.c renderpixswap.c rensize.c single2.c
         single2swap.c singlepix.c singlepixswap.c singlesize.c swap_interval.c xfont.c)
 list(TRANSFORM GLX_SOURCES PREPEND "xserver/glx/")
-add_library(xserver_glx STATIC ${GLX_SOURCES} "${CMAKE_CURRENT_BINARY_DIR}/xserver/GL/gl.h")
+add_library(xserver_glx STATIC ${GLX_SOURCES} "${CMAKE_CURRENT_BINARY_DIR}/xserver/GL/gl_generated.h")
 target_include_directories(xserver_glx PRIVATE ${inc})
 target_compile_options(xserver_glx PRIVATE ${compile_options})
 
@@ -263,7 +343,7 @@ add_library(xserver_glxvnd STATIC ${GLXVND_SOURCES})
 target_include_directories(xserver_glxvnd PRIVATE ${inc})
 target_compile_options(xserver_glxvnd PRIVATE ${compile_options})
 
-set(XSERVER_LIBS tirpc Xdmcp Xau pixman Xfont2 fontenc GLESv2 xshmfence xkbcomp)
+set(XSERVER_LIBS tirpc Xdmcp Xau pixman Xfont2 fontenc GLESv2 xshmfence)
 foreach (part glx glxvnd fb mi dix composite damageext dbe randr miext_damage render present xext
          dri3 miext_sync xfixes xi xkb record xi_stubs xkb_stubs os exa)
     set(XSERVER_LIBS ${XSERVER_LIBS} xserver_${part})
@@ -284,7 +364,7 @@ add_library(Xlorie SHARED
         "lorie/activity.c")
 target_include_directories(Xlorie PRIVATE ${inc} "libxcvt/include")
 target_link_options(Xlorie PRIVATE "-Wl,--as-needed" "-Wl,--no-undefined" "-fvisibility=hidden")
-target_link_libraries(Xlorie "-Wl,--whole-archive" ${XSERVER_LIBS} "-Wl,--no-whole-archive" android log m z EGL GLESv2)
+target_link_libraries(Xlorie "-Wl,--whole-archive" ${XSERVER_LIBS} "-Wl,--no-whole-archive" xkbcomp epoxy android dl log m z EGL GLESv2)
 target_compile_options(Xlorie PRIVATE ${compile_options})
 target_apply_patch(Xlorie "${CMAKE_CURRENT_SOURCE_DIR}/xserver" "${CMAKE_CURRENT_SOURCE_DIR}/patches/xserver.patch")
 target_apply_patch(Xlorie "${CMAKE_CURRENT_SOURCE_DIR}/libepoxy" "${CMAKE_CURRENT_SOURCE_DIR}/patches/libepoxy.patch")

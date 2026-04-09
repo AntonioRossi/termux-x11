@@ -822,6 +822,7 @@ void loriePresentUnflip(__unused ScreenPtr screen, uint64_t event_id) {
 }
 
 static struct present_screen_info loriePresentInfo = {
+        .version = PRESENT_SCREEN_INFO_VERSION,
         .get_crtc = loriePresentGetCrtc,
         .get_ust_msc = loriePresentGetUstMsc,
         .queue_vblank = loriePresentQueueVblank,

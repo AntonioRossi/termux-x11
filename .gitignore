@@ -16,6 +16,8 @@ local.properties
 
 # Gradle generated files
 .gradle/
+.gradle-home/
+gradle/gradle-daemon-jvm.properties
 
 # Signing files
 .signing/
